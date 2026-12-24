@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧪 药水店大亨 · Potion Shop Tycoon</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: linear-gradient(160deg, #1a1033 0%, #2d1b4e 55%, #123524 130%);
+    color: #f3eaff; min-height: 100vh; padding: 16px;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 30px; margin: 8px 0 2px; text-shadow: 0 2px 12px #a06bff88; }
+  .sub { text-align: center; color: #c9b8f5; font-size: 13px; margin-bottom: 14px; }
+  .hud {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 14px;
+  }
+  .hud .stat {
+    background: #ffffff14; border: 1px solid #ffffff2a; border-radius: 12px;
+    padding: 8px 16px; font-size: 16px; font-weight: 600;
+  }
+  .hud .stat b { color: #ffd75e; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .card {
+    background: #ffffff10; border: 1px solid #ffffff26; border-radius: 16px; padding: 14px;
+    backdrop-filter: blur(4px);
+  }
+  .card h2 { font-size: 17px; margin-bottom: 10px; }
+  .row {
+    display: flex; align-items: center; gap: 8px; padding: 7px 0;
+    border-bottom: 1px dashed #ffffff1c; font-size: 14px;
+  }
+  .row:last-child { border-bottom: none; }
+  .row .grow { flex: 1; }
+  .muted { color: #b9a8e0; font-size: 12px; }
+  .stock { font-weight: 700; color: #8ef0c1; min-width: 34px; text-align: right; }
+  button {
+    background: linear-gradient(180deg, #8b5cf6, #6d3fd4); color: #fff; border: none;
+    border-radius: 9px; padding: 6px 12px; font-size: 13px; cursor: pointer; font-weight: 600;
+    transition: transform .06s, filter .15s; white-space: nowrap;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.18); }
+  button:active:not(:disabled) { transform: scale(.95); }
+  button:disabled { opacity: .38; cursor: not-allowed; }
+  button.gold { background: linear-gradient(180deg, #f5b93f, #d98a12); }
+  button.ghost { background: #ffffff1e; }
+  input[type=number] {
+    width: 64px; background: #00000055; color: #ffd75e; border: 1px solid #ffffff33;
+    border-radius: 8px; padding: 5px 7px; font-size: 14px; text-align: center; font-weight: 700;
+  }
+  .big-btn {
+    display: block; width: 100%; padding: 15px; font-size: 19px; border-radius: 14px;
+    margin: 14px 0; background: linear-gradient(180deg, #22c55e, #15803d);
+    box-shadow: 0 6px 22px #22c55e55;
+  }
+  #log {
+    background: #00000066; border: 1px solid #ffffff22; border-radius: 14px; padding: 12px 14px;
+    height: 210px; overflow-y: auto; font-size: 13.5px; line-height: 1.75;
+  }
+  #log .day { color: #ffd75e; font-weight: 700; }
+  .toolbar { display: flex; gap: 10px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  .price-tag { color: #ffd75e; font-weight: 700; }
+  .cheap { color: #8ef0c1; } .pricey { color: #ff9d9d; }
+  footer { text-align: center; color: #9a86c8; font-size: 12px; margin: 16px 0 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧪 药水店大亨</h1>
+  <p class="sub">进货 → 炼药 → 定价 → 开店营业 → 升级 &nbsp;·&nbsp; 价格太贵顾客会走，太便宜赚不到钱！</p>
+
+  <div class="hud">
+    <div class="stat">📅 第 <b id="hud-day">1</b> 天</div>
+    <div class="stat">💰 金币 <b id="hud-gold">200</b></div>
+    <div class="stat">⭐ 声望 <b id="hud-rep">50</b></div>
+    <div class="stat">🧴 累计卖出 <b id="hud-sold">0</b> 瓶</div>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>🛒 进货（今日行情）</h2>
+      <div id="shop-list"></div>
+      <p class="muted" style="margin-top:8px">原料价每天浮动，绿色=低于基准价，适合囤货。</p>
+    </section>
+
+    <section class="card">
+      <h2>⚗️ 炼药 <span class="muted" id="brew-rate"></span></h2>
+      <div id="brew-list"></div>
+      <p class="muted" style="margin-top:8px">炼药有成功率，失败损耗原料；升级炼药台可提高。</p>
+    </section>
+
+    <section class="card">
+      <h2>🏷️ 库存与定价</h2>
+      <div id="price-list"></div>
+      <p class="muted" style="margin-top:8px">改完价格点「定价」。参考价附近最容易卖出，公道价涨声望。</p>
+    </section>
+
+    <section class="card">
+      <h2>⬆️ 店铺升级</h2>
+      <div id="upgrade-list"></div>
+      <p class="muted" style="margin-top:8px">每天租金 15 金币。金币为负且无货可卖 = 破产。</p>
+    </section>
+  </div>
+
+  <button class="big-btn" id="open-btn" onclick="openShop()">🌅 开店营业（推进一天）</button>
+
+  <div id="log"></div>
+
+  <div class="toolbar">
+    <button class="ghost" onclick="autoDay()">🤖 托管一天（自动进货炼药）</button>
+    <button class="ghost" onclick="resetGame()">🔄 重新开局</button>
+  </div>
+
+  <footer>Potion Shop Tycoon · 单文件网页版，离线可玩 · MIT © huangdexian7-crypto</footer>
+</div>
+
+<script>
+"use strict";
+// ------------------------------------------------------------ 数据
+const INGREDIENTS = {
+  herb:     { name: "月光草", emoji: "🌿", base: 6 },
+  bottle:   { name: "水晶瓶", emoji: "🍶", base: 4 },
+  pepper:   { name: "龙息椒", emoji: "🌶️", base: 9 },
+  stardust: { name: "星尘",   emoji: "✨", base: 12 },
+};
+const RECIPES = {
+  heal:   { name: "治疗药水",   emoji: "❤️", needs: { herb: 2, bottle: 1 }, ref: 35, demand: 0.85 },
+  mana:   { name: "法力药水",   emoji: "🔮", needs: { stardust: 1, bottle: 1 }, ref: 45, demand: 0.70 },
+  fire:   { name: "火焰药水",   emoji: "🔥", needs: { pepper: 2, bottle: 1 }, ref: 55, demand: 0.60 },
+  elixir: { name: "星辉万能药", emoji: "🌟", needs: { herb: 1, pepper: 1, stardust: 1, bottle: 1 }, ref: 120, demand: 0.40 },
+};
+const CUSTOMERS = [
+  ["冒险者", ["heal", "fire"]], ["法师", ["mana", "elixir"]], ["村民", ["heal"]],
+  ["炼金学徒", ["mana", "fire"]], ["骑士", ["heal", "elixir"]], ["游侠", ["fire", "heal"]],
+];
+const UPGRADES = {
+  cauldron: { name: "炼药台", emoji: "⚗️", desc: "成功率 +8%/级" },
+  shop:     { name: "店面",   emoji: "🏪", desc: "客流 +3/级" },
+  sign:     { name: "招牌",   emoji: "🪧", desc: "客流 +1/级，声望涨更快" },
+};
+const MAX_LEVEL = 5, RENT = 15;
+const upgradeCost = lv => 120 * (lv + 1) + 60 * lv * lv;
+const $ = id => document.getElementById(id);
+
+// ------------------------------------------------------------ 状态
+let S;
+function resetGame() {
+  S = {
+    day: 1, gold: 200, rep: 50, sold: 0, earned: 0, over: false,
+    ing: { herb: 6, bottle: 6, pepper: 2, stardust: 2 },
+    pot: { heal: 0, mana: 0, fire: 0, elixir: 0 },
+    price: { heal: 35, mana: 45, fire: 55, elixir: 120 },
+    lv: { cauldron: 0, shop: 0, sign: 0 },
+    market: {},
+  };
+  rollMarket();
+  $("log").innerHTML = "";
+  log("🧪 新店开张！赠送了一批原料，先炼几瓶药，再点「开店营业」。", "day");
+  render();
+}
+function rollMarket() {
+  for (const k in INGREDIENTS)
+    S.market[k] = Math.max(1, Math.round(INGREDIENTS[k].base * (0.7 + Math.random() * 0.7)));
+}
+function log(msg, cls) {
+  const div = document.createElement("div");
+  if (cls) div.className = cls;
+  div.textContent = msg;
+  $("log").appendChild(div);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+// ------------------------------------------------------------ 核心动作
+function buy(key, qty) {
+  if (S.over) return;
+  const cost = S.market[key] * qty;
+  if (cost > S.gold) { log(`❌ 金币不足：买 ${qty} 个${INGREDIENTS[key].name} 需要 ${cost}。`); return; }
+  S.gold -= cost; S.ing[key] += qty;
+  log(`🛒 买入 ${INGREDIENTS[key].emoji}${INGREDIENTS[key].name}×${qty}，花了 ${cost} 金币。`);
+  render();
+}
+const brewRate = () => Math.min(0.98, 0.75 + 0.08 * S.lv.cauldron);
+function maxBrewable(key) {
+  return Math.min(...Object.entries(RECIPES[key].needs).map(([i, n]) => Math.floor(S.ing[i] / n)));
+}
+function brew(key, qty) {
+  if (S.over) return;
+  qty = Math.min(qty, maxBrewable(key));
+  if (qty <= 0) { log(`❌ 原料不足，炼不了${RECIPES[key].name}。`); return; }
+  for (const [i, n] of Object.entries(RECIPES[key].needs)) S.ing[i] -= n * qty;
+  let ok = 0;
+  for (let i = 0; i < qty; i++) if (Math.random() < brewRate()) ok++;
+  const bonus = S.lv.cauldron >= MAX_LEVEL ? Math.floor(ok / 5) : 0;
+  S.pot[key] += ok + bonus;
+  log(`⚗️ 炼制 ${RECIPES[key].emoji}${RECIPES[key].name}×${qty}：成功 ${ok} 瓶` +
+      (bonus ? `，满级额外产出 ${bonus} 瓶` : "") +
+      (ok < qty ? `，失败 ${qty - ok} 瓶` : "") + "。");
+  render();
+}
+function setPrice(key) {
+  const v = parseInt($("price-" + key).value, 10);
+  if (!v || v <= 0) { log("❌ 价格要大于 0。"); return; }
+  S.price[key] = v;
+  log(`🏷️ ${RECIPES[key].emoji}${RECIPES[key].name} 定价 ${v} 金币（参考价 ${RECIPES[key].ref}）。`);
+  render();
+}
+function upgrade(key) {
+  if (S.over) return;
+  const lv = S.lv[key];
+  if (lv >= MAX_LEVEL) return;
+  const cost = upgradeCost(lv);
+  if (cost > S.gold) { log(`❌ 金币不足：升级${UPGRADES[key].name} 需要 ${cost}。`); return; }
+  S.gold -= cost; S.lv[key]++;
+  log(`⬆️ ${UPGRADES[key].emoji}${UPGRADES[key].name} 升到 ${S.lv[key]} 级，花了 ${cost} 金币！`);
+  render();
+}
+function buyProb(key) {
+  const r = RECIPES[key];
+  return Math.max(0.02, Math.min(0.97, r.demand * Math.pow(r.ref / Math.max(1, S.price[key]), 1.3)));
+}
+function openShop() {
+  if (S.over) return;
+  const visitors = Math.max(1,
+    6 + S.lv.shop * 3 + S.lv.sign + Math.floor(S.rep / 25) + Math.floor(Math.random() * 6) - 2);
+  let sold = 0, earned = 0, missed = 0;
+  log(`🌅 第 ${S.day} 天开店，来了 ${visitors} 位顾客……`, "day");
+  for (let i = 0; i < visitors; i++) {
+    const [who, wants] = CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)];
+    const key = wants[Math.floor(Math.random() * wants.length)];
+    const r = RECIPES[key];
+    if (S.pot[key] <= 0) { missed++; continue; }
+    if (Math.random() < buyProb(key)) {
+      S.pot[key]--; S.gold += S.price[key]; earned += S.price[key]; sold++;
+      if (S.price[key] <= r.ref) S.rep = Math.min(100, S.rep + 1 + (S.lv.sign >= 3 ? 1 : 0));
+      else if (S.price[key] > r.ref * 1.6) S.rep = Math.max(0, S.rep - 2);
+      log(`　🧑 ${who} 买走了 ${r.emoji}${r.name}（${S.price[key]} 金币）`);
+    } else {
+      log(`　🚶 ${who} 看了看 ${r.emoji}${r.name}（${S.price[key]} 金币），嫌贵走了`);
+    }
+  }
+  S.sold += sold; S.earned += earned; S.gold -= RENT;
+  log(`📊 结算：卖出 ${sold} 瓶，收入 ${earned}，租金 -${RENT}，缺货流失 ${missed} 人。金币 ${S.gold}，声望 ${S.rep}。`, "day");
+  S.day++; rollMarket();
+  const stock = Object.values(S.pot).reduce((a, b) => a + b, 0) +
+                Object.values(S.ing).reduce((a, b) => a + b, 0);
+  if (S.gold < 0 && stock === 0) {
+    S.over = true;
+    log(`💸 破产了！经营 ${S.day - 1} 天，累计卖出 ${S.sold} 瓶。点「重新开局」再来一局。`, "day");
+  }
+  render();
+}
+function autoDay() {
+  if (S.over) return;
+  // 简单托管策略：补原料 -> 炼药 -> 参考价+10% -> 开店
+  for (const [k, target] of [["herb", 14], ["bottle", 12], ["pepper", 8], ["stardust", 6]]) {
+    const qty = Math.min(target - S.ing[k], Math.floor(Math.max(0, S.gold - 30) / S.market[k]));
+    if (qty > 0) buy(k, qty);
+  }
+  for (const [k, want] of [["elixir", 3], ["fire", 4], ["mana", 4], ["heal", 6]]) {
+    const qty = Math.min(maxBrewable(k), Math.max(0, want - S.pot[k]));
+    if (qty > 0) brew(k, qty);
+  }
+  for (const k in RECIPES) S.price[k] = Math.round(RECIPES[k].ref * 1.1);
+  openShop();
+}
+
+// ------------------------------------------------------------ 渲染
+function render() {
+  $("hud-day").textContent = S.day;
+  $("hud-gold").textContent = S.gold;
+  $("hud-rep").textContent = S.rep;
+  $("hud-sold").textContent = S.sold;
+  $("brew-rate").textContent = `（成功率 ${Math.round(brewRate() * 100)}%）`;
+  $("open-btn").disabled = S.over;
+  $("open-btn").textContent = S.over ? "💸 已破产，重新开局吧" : "🌅 开店营业（推进一天）";
+
+  $("shop-list").innerHTML = Object.entries(INGREDIENTS).map(([k, v]) => {
+    const p = S.market[k], cls = p < v.base ? "cheap" : (p > v.base ? "pricey" : "");
+    return `<div class="row"><span class="grow">${v.emoji} ${v.name}
+      <span class="muted">基准 ${v.base}</span></span>
+      <span class="price-tag ${cls}">${p} 金币</span>
+      <span class="stock">×${S.ing[k]}</span>
+      <button onclick="buy('${k}',1)" ${S.gold < p ? "disabled" : ""}>买1</button>
+      <button onclick="buy('${k}',5)" ${S.gold < p * 5 ? "disabled" : ""}>买5</button>
+      <button onclick="buy('${k}',10)" ${S.gold < p * 10 ? "disabled" : ""}>买10</button></div>`;
+  }).join("");
+
+  $("brew-list").innerHTML = Object.entries(RECIPES).map(([k, v]) => {
+    const needs = Object.entries(v.needs)
+      .map(([i, n]) => `${INGREDIENTS[i].emoji}×${n}`).join(" + ");
+    const can = maxBrewable(k);
+    return `<div class="row"><span class="grow">${v.emoji} ${v.name}<br>
+      <span class="muted">${needs} · 最多炼 ${can} 瓶</span></span>
+      <button onclick="brew('${k}',1)" ${can < 1 ? "disabled" : ""}>炼1瓶</button>
+      <button onclick="brew('${k}',5)" ${can < 5 ? "disabled" : ""}>炼5瓶</button>
+      <button class="gold" onclick="brew('${k}',${can})" ${can < 1 ? "disabled" : ""}>全炼</button></div>`;
+  }).join("");
+
+  $("price-list").innerHTML = Object.entries(RECIPES).map(([k, v]) =>
+    `<div class="row"><span class="grow">${v.emoji} ${v.name}
+      <span class="muted">参考 ${v.ref}</span></span>
+      <span class="stock">×${S.pot[k]}</span>
+      <input type="number" id="price-${k}" value="${S.price[k]}" min="1">
+      <button onclick="setPrice('${k}')">定价</button></div>`
+  ).join("");
+
+  $("upgrade-list").innerHTML = Object.entries(UPGRADES).map(([k, v]) => {
+    const lv = S.lv[k], maxed = lv >= MAX_LEVEL, cost = maxed ? 0 : upgradeCost(lv);
+    return `<div class="row"><span class="grow">${v.emoji} ${v.name} Lv.${lv}/${MAX_LEVEL}<br>
+      <span class="muted">${v.desc}</span></span>
+      <button class="gold" onclick="upgrade('${k}')" ${maxed || S.gold < cost ? "disabled" : ""}>
+      ${maxed ? "已满级" : `升级 ${cost}💰`}</button></div>`;
+  }).join("");
+}
+
+resetGame();
+</script>
+</body>
+</html>
